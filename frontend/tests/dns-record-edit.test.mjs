@@ -20,7 +20,7 @@ function execute(source, dependencies = {}) {
   return module.exports;
 }
 
-function loadForm(t, initialRecord, mode = 'edit') {
+function loadForm(t, initialRecord, mode = 'edit', overrides = {}) {
   const filename = 'QuickAddForm.vue';
   const source = readFileSync(new URL('../src/components/QuickAddForm/QuickAddForm.vue', import.meta.url), 'utf8');
   const { descriptor } = parse(source, { filename });
@@ -43,7 +43,7 @@ function loadForm(t, initialRecord, mode = 'edit') {
     '@/services/ssl': {},
   }).default;
   const render = execute(template.code).render;
-  const props = vue.reactive({ show: true, mode, initialRecord, zoneName: 'example.com' });
+  const props = vue.reactive({ show: true, mode, initialRecord, zoneName: 'example.com', ...overrides });
   const events = [];
   const scope = vue.effectScope();
   const setup = scope.run(() => component.setup(props, {
@@ -126,4 +126,27 @@ test('reopening a saved record still allows changing its type again', async t =>
   assert.equal(form.events[0].payload.type, 'MX');
   assert.equal(form.events[0].payload.priority, 10);
   assert.equal(form.events[0].payload.dnsChanged, true);
+});
+
+test('missing acceleration metadata still submits the manually entered origin when restoring', async t => {
+  const currentRecord = { ...record, type: 'CNAME', content: 'www.example.eo.dnse2.com' };
+  const form = loadForm(t, currentRecord, 'edit', { needsRestoreInput: true });
+  assert.equal(form.bindings.needsRestoreForm, true);
+  form.bindings.restoreForm.type = 'A';
+  form.bindings.restoreForm.value = '192.0.2.10';
+  form.bindings.handleSubmit();
+  assert.deepEqual(form.events[0]?.payload.acceleration, {
+    enabled: false, restoreRecord: { type: 'A', value: '192.0.2.10', ttl: 600 },
+  });
+
+  form.props.show = false;
+  await vue.nextTick();
+  form.props.show = true;
+  await vue.nextTick();
+  form.bindings.restoreForm.type = 'AAAA';
+  form.bindings.restoreForm.value = '2001:db8::10';
+  form.bindings.handleSubmit();
+  assert.deepEqual(form.events[1]?.payload.acceleration, {
+    enabled: false, restoreRecord: { type: 'AAAA', value: '2001:db8::10', ttl: 600 },
+  });
 });

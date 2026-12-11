@@ -194,6 +194,10 @@ watch(() => props.show, (open) => {
     form.value = buildDefaultForm();
   }
   readyAccelerationForInit();
+  if (props.needsRestoreInput) {
+    accelerationEnabled.value = false;
+    accelerationTouched.value = true;
+  }
   const forcedOpen = !!props.defaultOpenAcceleration || !!props.needsRestoreInput;
   activeCollapseNames.value = forcedOpen ? ['acceleration'] : [];
 }, { immediate: true });
@@ -298,8 +302,8 @@ function accelerationPayload(): AccelerationSubmitPayload | undefined {
   if (!canAccelerate.value) return undefined;
   const wasEnabled = !!props.accelerationState?.enabled;
   const originDirty = accelerationEnabled.value && originTouched.value;
-  if (!accelerationTouched.value && !originDirty) return undefined;
-  if (accelerationEnabled.value === wasEnabled && !originDirty) return undefined;
+  if (!accelerationTouched.value && !originDirty && !needsRestoreForm.value) return undefined;
+  if (accelerationEnabled.value === wasEnabled && !originDirty && !needsRestoreForm.value) return undefined;
   if (accelerationEnabled.value) {
     return {
       enabled: true,

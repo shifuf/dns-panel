@@ -730,7 +730,7 @@ const columns = computed(() => {
             恢复加速后 EdgeOne 将重新接管此域名的加速服务。
           </template>
           <template v-else>
-            暂停加速后 DNS 记录保持 CNAME，但 EdgeOne 不再提供加速。
+            暂停加速后会尝试恢复原始 DNS 记录；缺少原始记录快照时，请填写源站信息完成恢复。
           </template>
           「返回源站」会把 DNS 记录恢复为开启加速前的原始值。
         </NAlert>

@@ -866,6 +866,7 @@ async function toggleAccelerationDomainEnabled(record: DNSRecord, enabled: boole
     return;
   }
   appendPendingId(accelerationChangingRecordIds, record.id);
+  let domainUpdated = false;
   try {
     await updateAccelerationDomainStatus(domainName, {
       credentialId: accelCredentialId,
@@ -873,15 +874,21 @@ async function toggleAccelerationDomainEnabled(record: DNSRecord, enabled: boole
       siteId,
       enabled,
     });
-    if (!enabled && accel?.restorable) {
-      try {
-        const restoreRes = await setDNSRecordAcceleration(zoneId.value, record.id, false, credentialId.value);
-        if (!restoreRes.data?.needsRestoreInput) {
-          replaceCachedRecord(restoreRes.data?.record ?? null);
-        }
-      } catch (_restoreErr: any) {
-        void _restoreErr;
+    domainUpdated = true;
+    if (!enabled) {
+      const restoreRes = await setDNSRecordAcceleration(zoneId.value, record.id, false, credentialId.value);
+      if (restoreRes.data?.needsRestoreInput) {
+        editingRecord.value = restoreRes.data.currentRecord || record;
+        editorDefaultOpenAcceleration.value = true;
+        editorNeedsRestoreInput.value = true;
+        showAddDialog.value = true;
+        message.warning('加速已暂停，但缺少原始记录快照，请填写源站信息以恢复 DNS');
+        return;
       }
+      if (!restoreRes.data?.restored || !restoreRes.data.record) {
+        throw new Error('服务端未确认 DNS 已恢复源站');
+      }
+      replaceCachedRecord(restoreRes.data.record);
     }
     if (enabled) {
       try {
@@ -891,12 +898,19 @@ async function toggleAccelerationDomainEnabled(record: DNSRecord, enabled: boole
         void _reAccelErr;
       }
     }
-    void queryClient.invalidateQueries({ queryKey: accelerationDomainsQueryKey.value });
-    await refetchRecords();
     message.success(enabled ? '加速已恢复' : '加速已暂停，DNS已恢复源站');
   } catch (err: any) {
-    message.error(String(err?.message || err));
+    const detail = String(err?.message || err);
+    message.error(!enabled && domainUpdated ? `加速已暂停，但 DNS 恢复源站失败：${detail}` : detail);
   } finally {
+    if (domainUpdated) {
+      void queryClient.invalidateQueries({ queryKey: accelerationDomainsQueryKey.value });
+      try {
+        await refetchRecords();
+      } catch (err: any) {
+        message.warning(`操作后的记录刷新失败：${String(err?.message || err)}`);
+      }
+    }
     removePendingId(accelerationChangingRecordIds, record.id);
   }
 }
