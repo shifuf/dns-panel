@@ -515,7 +515,7 @@ async function deployExistingSslCert(cert: any) {
       <div class="space-y-3">
         <div class="grid grid-cols-2 gap-3">
           <NFormItem label="类型" :show-feedback="false">
-            <NSelect v-model:value="form.type" :options="recordTypeOptions" :disabled="isEdit" size="small" />
+            <NSelect v-model:value="form.type" :options="recordTypeOptions" size="small" />
           </NFormItem>
           <NFormItem label="名称" :show-feedback="false">
             <NInput v-model:value="form.name" placeholder="@ 或子域名" size="small" />
